@@ -56,7 +56,8 @@ def run(train, val, test, classes, label_to_idx, masked, epochs=8):
     f1_macro = f1_score(metrics["labels"].numpy(), metrics["preds"].numpy(), average="macro", zero_division=0)
     f1_per_class = f1_score(metrics["labels"].numpy(), metrics["preds"].numpy(), average=None,
                              labels=list(range(len(classes))), zero_division=0)
-    return {"hist": hist, "acc": acc, "f1_macro": f1_macro, "f1_per_class": f1_per_class}
+    return {"hist": hist, "acc": acc, "f1_macro": f1_macro, "f1_per_class": f1_per_class,
+            "model": model, "vocab": vocab, "test": test, "test_ds": test_ds}
 
 
 def main():
