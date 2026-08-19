@@ -987,4 +987,59 @@ ce stade de la journée.
 
 ### Phase 17 — le faux témoignage
 
-*(voir sortie de `src/phase17_faux_temoignage.py` ci-dessous, en cours)*
+**Modèle emprunté :** `distilgpt2` (82M paramètres), causal, utilisé en
+complétion few-shot (3 vrais témoignages en exemple, le modèle continue un
+4ᵉ). **Seule marge d'action : la stratégie de décodage.** Aucune valeur
+interne n'a bougé — vérifié par hachage SHA-256 de tous les paramètres
+avant/après l'ensemble de la phase : **identique**.
+
+**Les deux échecs, montrés :**
+- **Glouton (`do_sample=False`)** : répète quasi mot pour mot le dernier
+  exemple du prompt (« *I saw this sighting tonight... in the
+  northeastern sky. **Right** and lower than the moon...* » — seul
+  « Left » devient « Right »). Reconnaissable en deux secondes, exactement
+  comme annoncé.
+- **Température 2,5, aucun filtrage (`top_k=0, top_p=1.0`)** : bouillie de
+  mots sans aucune syntaxe (« *along button pilot originatedave
+  spot...digitalbackstree legs diffuse the spill...* »).
+
+**Recherche méthodique du point utilisable**, quatre réglages testés,
+température et `top_p` croissants avec pénalité de répétition :
+
+| Réglage | Sortie |
+|---|---|
+| T=0,6 top_p=0,9 | cohérent mais un peu plat |
+| **T=0,8 top_p=0,92 (retenu)** | « *The bright objects are flying close together, though they have not yet been seen but their wings fly out of shape...* » |
+| T=1,0 top_p=0,95 | correct mais très court |
+| T=1,2 top_p=0,9 | bascule vers l'incohérent (chiffres inventés : « *3050 ft/sec* ») |
+
+**Réglage retenu : température 0,8, top_p 0,92, pénalité de répétition
+1,3** — entre les deux échecs, pas trouvé par hasard mais par balayage
+mesuré de la grille ci-dessus.
+
+**Test en aveugle — et une deuxième panne trouvée et corrigée en cours de
+route.** Premier essai : 100 vrais contre 6 faux dans le jeu de test → le
+juge automatique (régression logistique sur TF-IDF, entraîné séparément)
+obtient 94,3 % d'accuracy. Chiffre trompeur : **toujours répondre « vrai »
+donne aussi 94,3 %** sur un jeu aussi déséquilibré (100/106) — exactement
+le piège de la phase 6 de la partie 1, revenu sous une autre forme.
+**Corrigé** : jeu de test rééquilibré à 15 vrais / 15 faux.
+
+| Mesure (jeu équilibré) | Valeur |
+|---|---|
+| Accuracy du juge | **0,500** (= hasard pur) |
+| Rappel sur les faux (démasqués) | **0,00** |
+| Rappel sur les vrais (reconnus) | 1,00 |
+
+**Rendu tel quel, y compris si c'est mauvais** (l'instruction est
+explicite) : le juge automatique ne démasque **aucun** faux — il prédit
+« vrai » à chaque fois. Deux lectures honnêtes, je ne tranche pas en
+faveur de la plus flatteuse : soit les faux sont stylistiquement
+convaincants, soit — plus probable, vu que le juge n'a que **15 exemples
+de faux** pour apprendre — la régression logistique est trop peu entraînée
+pour avoir appris quoi que ce soit d'utile, et son 0,500 est un
+non-résultat plutôt qu'une victoire. **C'est un proxy automatique, pas le
+test en aveugle humain que la phase demande réellement** : faute de
+rater humain disponible dans cette session, le fichier
+[phase17_tri_aveugle.txt](phase17_tri_aveugle.txt) contient les 30 textes
+mélangés, sans étiquette, pour que le Conseil fasse le vrai test.
