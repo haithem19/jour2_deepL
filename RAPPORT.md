@@ -166,3 +166,64 @@ anormal ?* Le comptage sait seulement qu'il y a eu un pic ce jour-là ; la
 lecture peut dire *ce que les gens ont vu passer*, relevé par relevé, et
 donc si le pic du 4 juillet est un pic de vrais objets non identifiés ou un
 pic de feux d'artifice mal identifiés.
+
+## Acte 2 : le détecteur de formes
+
+**Architecture retenue et pourquoi.** Un empilement de convolutions 1D sur
+les embeddings de mots (`src/model.py`), pas un réseau récurrent : chaque
+position du texte est traitée indépendamment puis mélangée par les couches
+suivantes, ce qui correspond exactement à la contrainte que la salle des
+calculs posera en phase 6 (« toutes les positions traitées de front »).
+La normalisation est paramétrable (`batch` ou `layer`) parce que la phase 7
+demandera de changer précisément ce point.
+
+**Préparation du jeu (`src/shape_dataset.py`).** Sur les 88 875 relevés :
+2 922 n'ont pas de forme renseignée (trou du terrain vérifié) — mon
+chargeur robuste de la phase 0/1 (partie « acte 1 ») en ajoute 196 de plus,
+issus des lignes malformées (12 champs au lieu de 11, cf. `data_utils.py`)
+pour lesquelles je ne recompose pas la colonne `shape` de façon fiable :
+plutôt que de deviner, je la laisse vide. D'où 3 118 lignes sans forme dans
+mon pipeline, exactement 2 922 + 196. Après retrait : 85 757 lignes.
+
+### Phase 3 — battre le service statistique (préparation du jeu, décisions)
+
+Trois décisions, chacune appliquée dans `clean_shape_dataset()` :
+
+1. **Les 3 118 relevés sans forme** (2 922 vrais trous + 196 lignes
+   malformées) sortent du jeu : on ne peut ni entraîner ni évaluer un
+   classifieur de forme sans cible.
+2. **Les deux fourre-tout `unknown` (6 319) et `other` (6 247)** sortent
+   aussi : ce ne sont pas des formes, ce sont des aveux d'ignorance du
+   témoin. Les garder ferait apprendre au modèle à repérer « un témoignage
+   vague », pas une forme, et pollue les scores par classe.
+3. **Les doublons de sens sont fusionnés** : `round` (2 relevés) →
+   `circle`, `changed` (1 relevé) → `changing`. Même forme, deux
+   graphies/formes verbales.
+
+Résultat : **25 classes**, **73 191 relevés** utilisables (73 183 après
+retrait de quelques commentaires vides), très déséquilibrées — `light`
+(17 870) contre `dome` ou `flare` (1 seul relevé chacun). Ce déséquilibre
+est gardé tel quel : ce n'est pas à moi de décider qu'une forme rare
+n'existe pas.
+
+### Phase 2 — le test d'acceptation du Bureau
+
+8 relevés (une classe différente chacun), modèle minuscule (embedding 32,
+2 couches de convolution, LayerNorm, ~15k paramètres), Adam lr=5e-3.
+
+- **Itérations nécessaires : 6.** Bon du premier coup — pas de liste de
+  correctifs à tenir, la tâche est triviale à cette échelle (8 exemples,
+  25 classes possibles, aucune contrainte de généralisation).
+- **Courbe de perte :** [figures/phase2_courbe_perte.png](figures/phase2_courbe_perte.png)
+- **Les 8 prédictions finales, toutes correctes** (voir sortie de
+  `src/phase2_acceptance.py`) : circle, triangle, fireball, light, sphere,
+  diamond, oval, cross — prédits = vrais, sans exception.
+
+**Ce que ce test prouve, et ce qu'il ne prouve pas.** Il prouve que le
+montage (embedding → convolutions → pooling → classifieur) est capable de
+faire circuler un gradient jusqu'à zéro erreur sur des données qu'il voit
+directement — aucun bug de câblage (mauvaise dimension, gradient coupé,
+cible mal alignée). Il ne prouve strictement rien sur la capacité du modèle
+à généraliser à un relevé jamais vu : avec 25 classes et seulement 8
+exemples, mémoriser 8 embeddings de mots isolés suffit largement. C'est un
+test de plomberie, pas un test de compétence.
