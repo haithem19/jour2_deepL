@@ -81,3 +81,88 @@ qu'elle est *continue* est inexact au sens strict. Je le note ici parce que
 c'est le genre de détail que le Conseil aime retrouver sans avoir à le
 redemander — le reste du dossier (4 juillet, week-end, saisonnalité) se
 reproduit lui à l'identique.
+
+### Phase 1 — le chiffre était vrai, la flotte est perdue
+
+**1. Ce que le chiffre du 4 juillet disait réellement.**
+
+Le chiffre dit une seule chose, mesurée : *le 4 juillet, le Bureau reçoit en
+moyenne 5,5 fois plus de signalements qu'un jour ordinaire*. Il ne dit rien
+sur *pourquoi*. Le dossier choisit l'explication « la population regarde le
+ciel ce jour-là, elle est habituée à y voir des choses, et elle n'y prêtera
+pas attention » — mais c'est l'explication la moins compatible avec le
+chiffre lui-même : un pic de *signalements* est un pic d'*attention*, pas
+un creux. Si les gens signalaient moins ce qu'ils voient un 4 juillet, le
+chiffre serait en dessous de la moyenne, pas 5,5× au-dessus.
+
+Trois autres lectures, au moins aussi valables :
+
+- **Les feux d'artifice.** 126 des 1 274 relevés du 4 juillet (près de
+  10 %) mentionnent explicitement *firework(s)* dans le témoignage. Le
+  4 juillet, des millions de Terriens regardent délibérément le ciel au
+  même moment, au même endroit (la fête est locale, groupée), pour un
+  spectacle lumineux inhabituel. Un pic de signalements ce soir-là ne prouve
+  rien sur ce qui vole, seulement sur qui regarde et quand.
+- **Un biais de disponibilité culturel.** Le 4 juillet est gravé dans le
+  calendrier collectif comme *la* date où on lève les yeux. Un même
+  phénomène ambigu (avion, planète, lanterne) qui passerait inaperçu ou
+  serait laissé de côté un mardi de mars a, ce soir-là, un public tout
+  trouvé et une raison sociale de le raconter (on en parle déjà entre
+  convives).
+- **Un effet d'entraînement du signalement, pas de l'observation.** Une
+  fête nationale produit des rassemblements : quand une personne dans une
+  foule dit « regarde, là-haut ! », plusieurs autres regardent et
+  signalent le même objet indépendamment. Le chiffre de 206 relevés en une
+  seule journée (2010-07-04, le record absolu de toute la transmission)
+  ressemble beaucoup plus à *un* événement vu par des dizaines de témoins
+  qu'à des dizaines d'événements distincts — exactement le phénomène que la
+  phase 7 de la partie 1 (Tinley Park) avait déjà mis en évidence.
+
+Le dossier a confondu « le 4 juillet est un jour où on nous signale
+beaucoup de choses » avec « le 4 juillet est un bon jour pour ne pas être
+vus ». Ce sont les deux affirmations opposées.
+
+**2. Trois relevés recopiés tels quels, choisis pour montrer ce qu'un
+comptage ne verra jamais.**
+
+Un comptage voit une ligne, une date, une forme (`circle`, `light`...). Il
+ne voit pas *pourquoi* la case forme a été remplie ainsi. Trois témoignages
+du 4 juillet, forme déclarée entre parenthèses :
+
+> « MANY PEOPLE ON DOCK WAITING FOR FIREWORKS DISPLAY SEE A RED CIRCLE
+> HOVERING AND THEN MOVE SLOWLY WEST. » *(forme : circle)*
+
+> « Every year on july 4th we attend a large party which when it gets
+> dark&#44 fireworks are set off all evening.  The number of people there »
+> *(forme : circle — témoignage tronqué à 135 caractères, la phrase
+> s'arrête au milieu)*
+
+> « UFOs amused by July 4th fireworks over Lincoln&#44 NE? » *(forme :
+> light)*
+
+Le comptage voit trois lignes « circle »/« light » du 4 juillet et les
+ajoute au total de la journée. Il ne voit pas que les trois témoins
+décrivent, dans leurs propres mots, un contexte de feu d'artifice — et que
+le troisième pose même la question à la place du Bureau, avec un point
+d'interrogation. Un comptage ne fait pas la différence entre un
+signalement et un doute exprimé par le témoin lui-même.
+
+**3. La commande passée au Conseil.**
+
+*Tâche : à partir du texte libre d'un témoignage (`comments`), prédire la
+forme de l'objet observé (`shape`) telle que la retiendrait un analyste qui
+aurait lu le témoignage en entier.*
+
+- **Entrée :** une chaîne de caractères, le témoignage brut tel qu'écrit
+  par le témoin (jusqu'à 135 caractères, en anglais, souvent télégraphique).
+- **Sortie :** une classe parmi les valeurs (nettoyées) de la colonne
+  `shape`.
+
+Un système qui *lit* peut trancher une question qu'aucun comptage ne
+tranchera jamais : *ce témoignage particulier décrit-il un phénomène
+compatible avec un feu d'artifice (couleurs, position basse, disparition
+rapide, mention explicite de la fête) plutôt qu'un objet volant
+anormal ?* Le comptage sait seulement qu'il y a eu un pic ce jour-là ; la
+lecture peut dire *ce que les gens ont vu passer*, relevé par relevé, et
+donc si le pic du 4 juillet est un pic de vrais objets non identifiés ou un
+pic de feux d'artifice mal identifiés.
