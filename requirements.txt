@@ -2,6 +2,14 @@ pandas
 numpy
 matplotlib
 scikit-learn
+transformers
+psutil
 # torch (CPU) s'installe a part car il a besoin de son propre index :
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 # Sur Colab, `torch` est deja installe (avec CUDA) : ne pas relancer cette ligne.
+#
+# L'acte 4 (phases 14-17) telecharge automatiquement, au premier lancement,
+# trois modeles depuis Hugging Face (distilbert-base-uncased ~260 Mo,
+# google/flan-t5-small ~300 Mo, distilgpt2 ~330 Mo) et les met en cache
+# dans ~/.cache/huggingface. Necessite une connexion internet la premiere
+# fois seulement.
