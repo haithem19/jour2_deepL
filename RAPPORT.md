@@ -691,3 +691,46 @@ lights on the perimeter and one white ligh in the center of »* — 26 jetons,
 
 Matrice complète, mots en étiquettes de lignes et de colonnes :
 [figures/phase10_matrice_attention.png](figures/phase10_matrice_attention.png)
+
+### Phase 11 — le Conseil mélange vos mots
+
+**Preuve que le conseiller a raison.** Même relevé, permutation aléatoire
+des 26 mots, même mécanisme (`src/phase11_ordre.py`). Pour comparer
+loyalement, la sortie mélangée est *réalignée* (chaque mot remis à sa
+position d'origine) avant de la comparer mot à mot à la sortie de la
+phrase correcte :
+
+- **Écart maximal, avant correction : 0,00000021** — zéro aux erreurs
+  d'arrondi flottant près. Chaque mot ressort de l'attention avec
+  exactement la même valeur, qu'il soit lu dans l'ordre ou dans une
+  bouillie. La preuve est numérique, pas une impression : le mécanisme du
+  tableau traite une phrase comme un sac de mots, très exactement comme
+  annoncé au tableau.
+
+**Correction : un encodage de position, ajouté aux vecteurs d'entrée,
+avant le mécanisme.** Une deuxième table d'embeddings (`pos_embedding`,
+une position → un vecteur), additionnée à l'embedding du mot. Le
+mécanisme à une tête (`UneTete`) n'est pas touché — c'est la même classe,
+le même calcul, seule l'entrée change.
+
+- **Écart maximal, après correction : 1,58** — largement au-dessus de
+  zéro. Le mot `object` (position 0 dans la phrase correcte, position 1
+  dans la version mélangée) ressort maintenant différent selon sa place :
+  le même mot, à deux endroits différents, porte deux vecteurs différents,
+  donc pose une question différente et reçoit une réponse différente du
+  reste de la phrase.
+
+**Où l'information manquante a été injectée, et pourquoi là.** Elle est
+injectée dans les **vecteurs d'entrée**, avant tout calcul de question/
+étiquette/contenu — pas dans les poids d'attention, pas après coup. C'est
+le seul endroit qui marche : le mécanisme lui-même (produits matriciels,
+softmax) est intrinsèquement aveugle à l'ordre des lignes qu'on lui donne,
+donc la seule façon de lui donner une notion de position est de la coder
+*dans le contenu de chaque ligne*, avant qu'il ne les compare entre elles.
+L'injecter après (sur la sortie) ne changerait rien à *comment* les mots
+se sont mélangés, seulement au résultat final — la question elle-même
+resterait posée à l'aveugle.
+
+Matrices de poids, avant/après, côte à côte :
+[figures/phase11_matrice_avant.png](figures/phase11_matrice_avant.png) ·
+[figures/phase11_matrice_apres.png](figures/phase11_matrice_apres.png)
