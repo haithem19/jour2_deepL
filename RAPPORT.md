@@ -177,34 +177,15 @@ calculs posera en phase 6 (« toutes les positions traitées de front »).
 La normalisation est paramétrable (`batch` ou `layer`) parce que la phase 7
 demandera de changer précisément ce point.
 
-**Préparation du jeu (`src/shape_dataset.py`).** Sur les 88 875 relevés :
-2 922 n'ont pas de forme renseignée (trou du terrain vérifié) — mon
-chargeur robuste de la phase 0/1 (partie « acte 1 ») en ajoute 196 de plus,
-issus des lignes malformées (12 champs au lieu de 11, cf. `data_utils.py`)
-pour lesquelles je ne recompose pas la colonne `shape` de façon fiable :
-plutôt que de deviner, je la laisse vide. D'où 3 118 lignes sans forme dans
-mon pipeline, exactement 2 922 + 196. Après retrait : 85 757 lignes.
-
-### Phase 3 — battre le service statistique (préparation du jeu, décisions)
-
-Trois décisions, chacune appliquée dans `clean_shape_dataset()` :
-
-1. **Les 3 118 relevés sans forme** (2 922 vrais trous + 196 lignes
-   malformées) sortent du jeu : on ne peut ni entraîner ni évaluer un
-   classifieur de forme sans cible.
-2. **Les deux fourre-tout `unknown` (6 319) et `other` (6 247)** sortent
-   aussi : ce ne sont pas des formes, ce sont des aveux d'ignorance du
-   témoin. Les garder ferait apprendre au modèle à repérer « un témoignage
-   vague », pas une forme, et pollue les scores par classe.
-3. **Les doublons de sens sont fusionnés** : `round` (2 relevés) →
-   `circle`, `changed` (1 relevé) → `changing`. Même forme, deux
-   graphies/formes verbales.
-
-Résultat : **25 classes**, **73 191 relevés** utilisables (73 183 après
-retrait de quelques commentaires vides), très déséquilibrées — `light`
-(17 870) contre `dome` ou `flare` (1 seul relevé chacun). Ce déséquilibre
-est gardé tel quel : ce n'est pas à moi de décider qu'une forme rare
-n'existe pas.
+**État du terrain, vérifié (`src/shape_dataset.py`).** Sur les 88 875
+relevés : 2 922 n'ont pas de forme renseignée (trou du terrain vérifié) —
+mon chargeur robuste de la phase 0/1 (partie « acte 1 ») en ajoute 196 de
+plus, issus des lignes malformées (12 champs au lieu de 11, cf.
+`data_utils.py`) pour lesquelles je ne recompose pas la colonne `shape` de
+façon fiable : plutôt que de deviner, je la laisse vide. D'où 3 118 lignes
+sans forme dans mon pipeline, exactement 2 922 + 196. Après retrait :
+85 757 lignes. Le détail des trois décisions de nettoyage (fourre-tout,
+doublons) est dans la phase 3 ci-dessous, puisque c'est elle qui les exige.
 
 ### Phase 2 — le test d'acceptation du Bureau
 
@@ -229,6 +210,26 @@ exemples, mémoriser 8 embeddings de mots isolés suffit largement. C'est un
 test de plomberie, pas un test de compétence.
 
 ### Phase 3 — battre le service statistique
+
+**Les trois décisions de nettoyage, chacune appliquée dans
+`clean_shape_dataset()` :**
+
+1. **Les 3 118 relevés sans forme** (2 922 vrais trous + 196 lignes
+   malformées) sortent du jeu : on ne peut ni entraîner ni évaluer un
+   classifieur de forme sans cible.
+2. **Les deux fourre-tout `unknown` (6 319) et `other` (6 247)** sortent
+   aussi : ce ne sont pas des formes, ce sont des aveux d'ignorance du
+   témoin. Les garder ferait apprendre au modèle à repérer « un témoignage
+   vague », pas une forme, et pollue les scores par classe.
+3. **Les doublons de sens sont fusionnés** : `round` (2 relevés) →
+   `circle`, `changed` (1 relevé) → `changing`. Même forme, deux
+   graphies/formes verbales.
+
+Résultat : **25 classes**, **73 191 relevés** utilisables (73 183 après
+retrait de quelques commentaires vides), très déséquilibrées — `light`
+(17 870) contre `dome` ou `flare` (1 seul relevé chacun). Ce déséquilibre
+est gardé tel quel : ce n'est pas à moi de décider qu'une forme rare
+n'existe pas.
 
 **Découpe et classes communes** (`shape_dataset.split_dataset`, stratifié,
 graine fixe) : 25 classes, 58 534 relevés en apprentissage, 7 308 en
