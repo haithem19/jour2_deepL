@@ -391,3 +391,75 @@ Le gain est modeste comparé aux réglages qui semblaient plus spectaculaires
 réglages spectaculaires n'atteignaient jamais la cible, seul celui qui
 change une seule chose et qui a été mesuré isolément a livré un vrai gain
 *net*, vérifié au chronomètre, sans compromis sur le score.
+
+### Phase 6 — le champ de vision du modèle
+
+**Longueur acceptée en entrée : 32 jetons** (troncature fixée dès la phase
+3) — **longueur médiane réelle : 15 jetons** (95ᵉ centile 31, max observé
+69). Le pipeline coupe donc une petite partie de la queue de distribution,
+mais 32 jetons restent la référence à couvrir.
+
+**Le montage de la phase 3 ne voit pas tout le témoignage — démontré avant
+tout entraînement, par le calcul.** Trois couches de convolution, noyau 3,
+sans dilatation :
+
+| couche | dilation | ajout au champ de vision | champ de vision cumulé |
+|---|---|---|---|
+| 1 | 1 | +2 | 3 |
+| 2 | 1 | +2 | 5 |
+| 3 | 1 | +2 | **7** |
+
+**7 jetons de champ de vision contre 32 acceptés en entrée : ça ne couvre
+pas.** Un mot en position 27 ne peut mathématiquement pas être influencé
+par le mot en position 0.
+
+**Nouvel empilement : 5 couches dilatées (1, 2, 4, 8, 16), noyau 3 :**
+
+| couche | dilation | ajout au champ de vision | champ de vision cumulé |
+|---|---|---|---|
+| 1 | 1 | +2 | 3 |
+| 2 | 2 | +4 | 7 |
+| 3 | 4 | +8 | 15 |
+| 4 | 8 | +16 | 31 |
+| 5 | 16 | +32 | **63** |
+
+**63 > 32 : couvre désormais tout témoignage accepté en entrée.**
+
+**Vérification expérimentale, décisive.** Un piège méthodologique à noter :
+regarder la sortie *après le pooling global* ne prouve rien, parce que le
+pooling agrège déjà toutes les positions — même le modèle à champ de
+vision 7 « voit » tout le texte une fois qu'on moyenne/maximise sur
+l'ensemble des positions. Le bon test regarde la feature *à une position
+précise, avant le pooling* (`ShapeCNN.forward_features`). Sur un vrai
+relevé de 28 jetons, en modifiant le premier mot et en lisant la feature à
+la dernière position (27, la plus éloignée) :
+
+- Montage peu profond (champ de vision 7 < distance 27) : la feature
+  change de **0,00000000** — exactement zéro, pas juste petit. Position 27
+  est mathématiquement indépendante de la position 0.
+- Nouvel empilement (champ de vision 63 > distance 27) : la feature change
+  de **0,03648**.
+
+C'est la preuve, chiffrée, que le montage de la phase 3 ignore
+structurellement le début d'un témoignage un peu long — quel que soit
+l'entraînement, aucune quantité de données ne corrigera ça, c'est une
+limite de l'architecture.
+
+**Entraînement complet, comparaison au score défendu depuis la phase 3
+(0,5531 test) :**
+
+| Montage | Test accuracy |
+|---|---|
+| Phase 3 (champ de vision 7) | 0,5531 |
+| Empilement profond, **sans** résidus | 0,5460 (↓) |
+| Empilement profond, **avec** résidus | **0,5546** (↑) |
+
+Empiler 5 couches dégrade le score sans précaution (0,5460 < 0,5531) :
+c'est le problème connu du gradient qui s'atténue en traversant des
+couches empilées (« vanishing gradient » / dégradation des réseaux
+profonds). La solution retenue, déjà câblée dans `ShapeCNN` (`residual=True`) :
+une connexion résiduelle par bloc, qui laisse le gradient — et
+l'information — traverser directement la couche en plus de passer par la
+convolution. Avec résidus, le champ de vision élargi ne coûte plus rien et
+**gagne** même 0,15 point par rapport à la phase 3. Courbes :
+[figures/phase6_profond_residus.png](figures/phase6_profond_residus.png)
