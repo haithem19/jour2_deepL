@@ -280,3 +280,70 @@ vocabulaire appris sur l'apprentissage seul (`Vocab`, fréquence ≥ 2,
 avec un jeton `<pad>` = 0. Le premier nombre qui entre réellement dans le
 réseau est donc une liste de 32 entiers, avant même la couche
 d'embedding.
+
+### Phase 4 — le carnet de pannes
+
+Montage de la phase 3 repris tel quel, cassé volontairement trois fois,
+remis d'aplomb entre chaque (`src/phase4_carnet_pannes.py`, jeu réduit à
+8000/2000 relevés pour itérer vite — seule la signature compte ici, pas le
+score).
+
+**Fiche 1 — excellent à l'entraînement, bête à l'évaluation, sans qu'une
+donnée n'ait changé**
+- *Geste exact :* ne jamais appeler `model.eval()` avant de noter le
+  modèle, et évaluer par petits lots (batch=8). `BatchNorm` continue à
+  utiliser les statistiques du lot courant au lieu des moyennes glissantes
+  apprises, et `Dropout` continue à éteindre des neurones au hasard.
+- *Signature (figure) :* [figures/phase4_panne1_train_eval.png](figures/phase4_panne1_train_eval.png) —
+  huit évaluations du même modèle sur les mêmes données : en mode `eval()`,
+  une ligne plate à 0,416 (déterministe, bit pour bit) ; en mode `train()`
+  oublié, une accuracy plus basse (~0,38–0,39) *et qui varie* à chaque
+  passage alors que rien n'a changé.
+- *Test qui la distingue en moins d'une minute :* relancer l'évaluation
+  deux fois de suite sur le même modèle, mêmes données. Si les deux
+  résultats diffèrent, c'est cette panne — aucune des deux autres n'est
+  capable de produire un résultat non reproductible à modèle figé.
+
+**Fiche 2 — la perte descend proprement, les prédictions sont pires que le
+hasard**
+- *Geste exact :* décoder les prédictions à l'évaluation avec une table
+  classe→index différente de celle utilisée à l'entraînement (ici, une
+  rotation complète des 25 classes — aucune ne retombe sur elle-même).
+  L'entraînement lui-même n'est pas touché : les gradients apprennent
+  correctement à séparer les vraies classes.
+- *Signature (figure) :* [figures/phase4_panne2_label_mismatch.png](figures/phase4_panne2_label_mismatch.png) —
+  courbe de perte parfaitement normale, en baisse continue (2,71 → 1,89 sur
+  5 époques). Mais accuracy = **3,05 %** avec le décodage buggé contre
+  **45,2 %** avec le bon décodage, et le hasard pur (1/25 classes) donne
+  4,0 % : le système est *systématiquement* moins bon que hasard, pas juste
+  bruité, parce que la rotation ne laisse aucune classe s'aligner par
+  accident.
+- *Test qui la distingue en moins d'une minute :* regarder la courbe de
+  perte. Si elle est saine (en baisse, sans palier) mais que l'accuracy est
+  catastrophique, ce n'est pas un problème d'apprentissage — c'est un
+  problème de lecture du résultat. Vérifier ensuite que
+  `idx_to_class`/`label_to_idx` sont bien la même table des deux côtés du
+  code.
+
+**Fiche 3 — la perte se fige, quoi qu'on fasse tourner derrière**
+- *Geste exact :* `loss.backward()` est appelé, mais `optimizer.step()`
+  ne l'est jamais (bug très concret : une ligne commentée, ou un
+  optimiseur reconstruit à chaque itération sur des paramètres qui ne sont
+  plus ceux du modèle). Les poids ne bougent littéralement jamais.
+- *Signature (figure) :* [figures/phase4_panne3_frozen.png](figures/phase4_panne3_frozen.png) —
+  perte quasi identique à chaque époque (4,522 / 4,530 / 4,536 / 4,526 /
+  4,523 — la variation résiduelle vient uniquement du tirage aléatoire des
+  lots, pas de l'apprentissage), alors que la perte de la phase 3 baissait
+  franchement (2,15 → 1,45 en quelques époques sur un jeu comparable).
+- *Test qui la distingue en moins d'une minute :* imprimer la norme des
+  gradients (`sum(p.grad.abs().sum() for p in model.parameters())`) juste
+  après `backward()`, puis comparer les poids avant/après `step()`. Non
+  nuls mais poids inchangés → l'optimiseur ne s'applique pas. C'est la
+  seule des trois pannes où le gradient existe mais ne sert à rien.
+
+**Ce que ce carnet prouve :** trois courbes qui se ressemblent
+superficiellement (« ça ne marche pas ») ont trois causes et trois remèdes
+disjoints. Sans ce carnet, la tentation est de tout réessayer au hasard
+(changer le taux d'apprentissage, ajouter des données) sur un bug qui n'a
+rien à voir avec ces réglages — la fiche 2 en particulier resterait
+invisible tant qu'on ne regarde que la courbe de perte, qui est parfaite.
