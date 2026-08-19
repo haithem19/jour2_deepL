@@ -55,8 +55,9 @@ class ConvBlock(nn.Module):
 class ShapeCNN(nn.Module):
     def __init__(self, vocab_size, n_classes, emb_dim=64, channels=64,
                  n_layers=3, kernel_size=3, dilated=False, norm="batch",
-                 residual=False, dropout=0.1):
+                 residual=False, dropout=0.1, pooling="mean"):
         super().__init__()
+        self.pooling = pooling
         self.embedding = nn.Embedding(vocab_size, emb_dim, padding_idx=0)
         self.proj = nn.Conv1d(emb_dim, channels, kernel_size=1)
         dilations = [2 ** i if dilated else 1 for i in range(n_layers)]
@@ -77,10 +78,14 @@ class ShapeCNN(nn.Module):
         for block in self.blocks:
             x = block(x)
         pad_mask = (token_ids != 0).unsqueeze(1).float()  # (batch,1,seq_len)
-        x = x * pad_mask
-        summed = x.sum(dim=2)
-        counts = pad_mask.sum(dim=2).clamp(min=1.0)
-        pooled = summed / counts               # moyenne sur les positions non-pad
+        if self.pooling == "max":
+            x = x.masked_fill(pad_mask == 0, float("-inf"))
+            pooled = x.max(dim=2).values
+        else:
+            x = x * pad_mask
+            summed = x.sum(dim=2)
+            counts = pad_mask.sum(dim=2).clamp(min=1.0)
+            pooled = summed / counts            # moyenne sur les positions non-pad
         pooled = self.dropout(pooled)
         return self.classifier(pooled)
 
