@@ -876,3 +876,68 @@ données d'apprentissage disponibles sont rares — ce qui n'est pas le cas
 ici. Avec plus de données de fine-tuning ou plus d'époques (Colab, GPU),
 l'écart se réduirait probablement ; ce n'est pas ce qui a été mesuré ici,
 donc ce n'est pas ce que j'affirme.
+
+### Phase 15 — le Conseil pose des questions, vous citez vos sources
+
+**Architecture :** recherche (TF-IDF sur les 88 875 témoignages,
+`TfidfVectorizer` + similarité cosinus) pour choisir *quoi* mettre dans le
+budget parmi 88 875 candidats, sans les relire tous à chaque question ;
+génération (modèle emprunté, `google/flan-t5-small`, instruction-suivi,
+80M paramètres) pour répondre en langue naturelle à partir du contexte
+retenu, jamais du fichier entier.
+
+**Budget de texte : 800 caractères maximum par question**, rempli par les
+relevés les plus proches de la question (score cosinus ≥ 0,08), jusqu'à 6
+candidats. Question hors sujet ou aucun relevé assez proche → réponse
+figée « nous n'avons pas ce relevé », sans appeler le modèle.
+
+**Panne trouvée et corrigée, documentée parce qu'elle est instructive.**
+Premier essai, prompt en français (instructions françaises + contexte
+anglais) : **0 % des réponses sourcées** — le modèle se contentait de
+réciter des morceaux de ses propres instructions (« *Reponds in one or two
+phrases, in te basant UNIQUEMENT...* ») au lieu de répondre. `flan-t5-small`
+est majoritairement instruction-tuné en anglais ; testé en direct avec un
+prompt anglais sur un contexte anglais, il répond correctement et de façon
+sourcée (« *bright orange fireball* » pour un contexte qui parle
+justement de boule de feu orange). **Prompt basculé en anglais** (les
+questions du Conseil restent en français dans le rapport, traduites en
+interne avant d'être envoyées au modèle) — un seul changement, mesuré :
+
+**8 questions figées avant toute mesure**, dont un piège volontaire (« Y
+a-t-il des témoignages mentionnant des dauphins ou la mer profonde ? »,
+hors sujet par construction).
+
+| Résultat | Valeur |
+|---|---|
+| Proportion de réponses sourcées (proxy lexical, seuil 0,5) | **7/8 = 88 %** |
+| Reproductibilité (même question deux fois → mêmes relevés cités) | **8/8, toutes reproductibles** |
+| Budget respecté | oui, 800 caractères max, à chaque question |
+
+**Le seul échec du proxy de sourcing est, sans surprise, le piège.** Pour
+« dauphins / mer profonde », le modèle répond simplement « *dolphins* » —
+il recopie le mot de la question plutôt que de dire « nous n'avons pas ce
+relevé », alors qu'aucun des relevés retenus (score de similarité faible,
+proche du seuil) n'en parle réellement. C'est exactement le mode d'échec
+que le Bureau redoute : une réponse qui a l'air de répondre, sans support
+réel. Le seuil de similarité (0,08) est trop permissif pour ce cas
+précis ; le remonter réduirait ce risque au prix de refuser plus souvent
+de répondre à des questions légitimes mais formulées différemment du
+vocabulaire des témoignages — un compromis, pas un bug.
+
+**Comparaison à la recherche naïve par mots présents dans la question :**
+sur les 8 questions, la recherche naïve (comptage de mots partagés,
+`naive_keyword_search`) trouve aussi 6 relevés à chaque fois — mais sans
+aucun score de pertinence au-delà du compte brut, et surtout sans jamais
+produire de réponse en langue naturelle ni de mécanisme de refus : elle
+rendrait toujours quelque chose, y compris pour le piège des dauphins,
+puisqu'elle ne sait pas dire « aucun résultat pertinent », seulement
+« zéro mot en commun ». Le TF-IDF + génération offre en plus la citation
+exacte des relevés et une phrase de réponse lisible sans coder qu'un
+humain.
+
+**Limite honnête sur le proxy de sourcing.** Le seuil « 0,5 de mots
+pleins de la réponse retrouvés dans le contexte » est une mesure lexicale
+automatique, pas un jugement humain de correction sémantique — un
+conseiller humain reste la référence finale pour juger si une réponse
+« yes » ou « no » sourcée est *effectivement* la bonne réponse à la
+question posée, ce que ce proxy ne peut pas vérifier.
