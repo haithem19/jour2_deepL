@@ -596,3 +596,71 @@ optimiste — « le modèle comprend des descriptions » — que le score par
 classe dément : sur 19 des 25 classes, le modèle perd plus de la moitié de
 son F1, et 6 s'effondrent à zéro. C'est très exactement ce que le Conseil
 soupçonnait à la séance publique.
+
+### Phase 9 — rendre des comptes sur trois décisions
+
+Méthode : le mécanisme d'attention n'existe pas encore (il arrive à
+l'acte 3) — l'attribution mot par mot se fait donc par **saillance de
+gradient** : le gradient du score de la classe prédite par rapport à
+l'embedding de chaque jeton, normalisé entre 0 et 1
+(`src/phase9_comptes.py`, `saliency()`). Trois relevés du test, tirés du
+modèle de la phase 8 (vocabulaire des formes toujours interdit) :
+
+**1. Réussi** — [figures/phase9_réussi.png](figures/phase9_réussi.png) —
+« *Large fiery meteor-like entry* » — vrai : `fireball`, prédit : `fireball`
+(marge 0,96 sur `flash`, le 2ᵉ choix).
+Mots les plus chauds : `meteor` (1,00), `fiery` (0,82), `large` (0,42).
+- *Ce que la machine a retenu :* `meteor` et `fiery` — exactement les deux
+  mots qu'un humain choisirait pour justifier « boule de feu ».
+- *Ce qu'elle a ignoré :* `entry` (0,19, quasi nul), qui décrit pourtant le
+  mouvement (une entrée dans l'atmosphère) — un humain y verrait une
+  confirmation, la machine ne s'en sert pas.
+- *Ce que ça apprend :* rien à charge ici — c'est le cas où le mot du
+  témoignage et la forme réelle s'alignent naturellement ; la réussite ne
+  prouve pas une compréhension plus large que celle vue en phase 8.
+
+**2. Raté** — [figures/phase9_raté.png](figures/phase9_raté.png) — «*I
+saw a strange saucer moving (not at all quickly either) away from the
+sea, from a balcony.*» — vrai : `circle`, prédit : `disk` (marge 0,89 sur
+`oval`, le 2ᵉ choix).
+Mot le plus chaud, de loin : `saucer` (1,00) ; `strange` (0,70) loin
+derrière ; tout le reste sous 0,45.
+- *Ce que la machine a retenu :* `saucer` — à raison, c'est le seul mot
+  vraiment descriptif de la phrase.
+- *Ce qu'elle a ignoré :* rien d'important ne manque — la phrase ne
+  contient tout simplement pas d'autre indice de forme qu'un humain aurait
+  pu exploiter non plus.
+- *Ce que le raté apprend sur le jeu de données, pas sur le modèle :*
+  « saucer » (soucoupe) est, dans le monde réel, à mi-chemin entre `disk`
+  et `circle` — deux classes que la phase 3 a délibérément *distinguées*
+  l'une de l'autre (contrairement à `round`/`circle`, jamais fusionnées).
+  Le modèle n'a pas mal lu le témoignage ; il a buté sur une frontière de
+  classes que le témoin lui-même n'aurait probablement pas su tracer.
+
+**3. Hésitation maximale** — [figures/phase9_hésitation.png](figures/phase9_hésitation.png) —
+« *Small black object moving through woods.* » — vrai : `teardrop`,
+1ᵉʳ choix : `triangle`, 2ᵉ choix : `sphere`, **marge 0,000** (les deux
+premiers choix sont ex æquo) — et aucun des deux n'est la vraie classe.
+Mots les plus chauds : `black` (1,00), `small` (0,62), `object` (0,61).
+- *Ce que la machine a retenu :* les seuls mots qui existent dans la
+  phrase — une couleur, une taille, un mot générique. Rien de spécifique à
+  une forme.
+- *Ce qu'un humain aurait vu, que la machine ne peut pas voir :* strictement
+  rien de plus — un humain lisant ce même témoignage isolé ne devinerait
+  pas non plus « teardrop » (goutte d'eau). Il n'y a pas d'indice manqué,
+  il n'y a pas d'indice du tout.
+- *Ce que ça apprend sur le jeu de données :* l'étiquette `teardrop` de ce
+  relevé vient d'ailleurs que du texte — probablement de la case `shape`
+  remplie séparément par le témoin sur le formulaire d'origine, sans lien
+  avec la phrase qu'il a écrite dans `comments`. Ce n'est pas un raté du
+  modèle, c'est une limite du témoignage lui-même : le texte et
+  l'étiquette ne portent pas systématiquement la même information, et
+  aucun modèle, aussi bon soit-il, ne peut deviner une case que le texte
+  ne renseigne pas.
+
+**Ce que ces trois pages disent au Conseil, en une phrase chacune :** le
+modèle réussit quand le mot juste est présent (cas 1) ; il échoue
+« intelligemment », sur une frontière de classes ambiguë plutôt qu'au
+hasard (cas 2) ; et il hésite précisément quand le texte ne contient
+objectivement aucune information de forme, ce qui est un problème du
+dossier NUFORC, pas du réseau (cas 3).
