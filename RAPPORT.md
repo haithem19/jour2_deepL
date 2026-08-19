@@ -664,3 +664,30 @@ modèle réussit quand le mot juste est présent (cas 1) ; il échoue
 hasard (cas 2) ; et il hésite précisément quand le texte ne contient
 objectivement aucune information de forme, ce qui est un problème du
 dossier NUFORC, pas du réseau (cas 3).
+
+## Acte 3 : le Bureau apprend à relire
+
+### Phase 10 — chaque mot interroge les autres
+
+Mécanisme codé entièrement à la main (`src/attention_maison.py`,
+`UneTete`) : embeddings, trois couches linéaires sans biais (question,
+étiquette, contenu), `Q @ Kᵀ / √d`, `softmax`, `poids @ V`. Rien
+d'importé qui porte déjà le mécanisme dans son nom.
+
+**Relevé choisi** (un vrai témoignage, contenant une reprise) : *« Object
+silently traveled north -northwest. It was V shaped with five orange
+lights on the perimeter and one white ligh in the center of »* — 26 jetons,
+`it` en position 7 reprend `object` en position 0.
+
+**Vérifications :**
+- Chaque ligne de la matrice de poids somme à 1 (min et max mesurés :
+  1,000000).
+- La sortie a exactement la forme de l'entrée : `(1, 26, 16)` des deux
+  côtés.
+- La case `it → object` est localisée sans ambiguïté : poids = 0,0346.
+  Le modèle n'est pas entraîné (embeddings et projections initialisés au
+  hasard), donc cette valeur ne veut rien dire en soi — mais je sais
+  exactement où elle est dans la matrice, ce qui est ce qu'on demande ici.
+
+Matrice complète, mots en étiquettes de lignes et de colonnes :
+[figures/phase10_matrice_attention.png](figures/phase10_matrice_attention.png)
