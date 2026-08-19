@@ -70,13 +70,21 @@ class ShapeCNN(nn.Module):
         self.kernel_size = kernel_size
         self.dilations = dilations
 
-    def forward(self, token_ids, lengths=None):
-        # token_ids: (batch, seq_len)
+    def forward_features(self, token_ids):
+        """Renvoie les cartes de features PAR POSITION, avant le pooling
+        global. C'est ici, et seulement ici, que le champ de vision de
+        chaque position (son receptive field) est visible : le pooling qui
+        suit agrege toutes les positions et masque la question."""
         x = self.embedding(token_ids)          # (batch, seq_len, emb_dim)
         x = x.transpose(1, 2)                  # (batch, emb_dim, seq_len)
         x = self.proj(x)                       # (batch, channels, seq_len)
         for block in self.blocks:
             x = block(x)
+        return x                               # (batch, channels, seq_len)
+
+    def forward(self, token_ids, lengths=None):
+        # token_ids: (batch, seq_len)
+        x = self.forward_features(token_ids)
         pad_mask = (token_ids != 0).unsqueeze(1).float()  # (batch,1,seq_len)
         if self.pooling == "max":
             x = x.masked_fill(pad_mask == 0, float("-inf"))
