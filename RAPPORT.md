@@ -734,3 +734,50 @@ resterait posée à l'aveugle.
 Matrices de poids, avant/après, côte à côte :
 [figures/phase11_matrice_avant.png](figures/phase11_matrice_avant.png) ·
 [figures/phase11_matrice_apres.png](figures/phase11_matrice_apres.png)
+
+### Phase 12 — le Conseil demande la facture
+
+Mécanisme de la phase 11 (`UneTete`), inchangé, chronométré sur des
+séquences synthétiques de 32 à 512 jetons (aucun vrai témoignage n'atteint
+512 mots — c'est un test de passage à l'échelle du mécanisme, pas des
+données). 30 passages par longueur, valeur retenue = **médiane** (pas un
+tir unique), sur CPU, machine sans accélérateur.
+
+| L (jetons) | temps médian | cases de la matrice de poids |
+|---|---|---|
+| 32 | 0,297 ms | 1 024 |
+| 64 | 0,418 ms | 4 096 |
+| 128 | 0,469 ms | 16 384 |
+| 256 | 0,670 ms | 65 536 |
+| 512 | 0,780 ms | 262 144 |
+
+Courbe : [figures/phase12_facture.png](figures/phase12_facture.png)
+
+**À chaque doublement de longueur, le nombre de cases de la matrice est
+multiplié par exactement 4** (mesuré : 4,00× à chaque étape, sans
+exception — c'est la signature du coût en L² du mécanisme : chaque mot
+compare sa question à l'étiquette de *tous* les autres). **Le temps
+mesuré, lui, n'est multiplié que par 1,1× à 1,4×** — très loin du facteur
+4 attendu pour un coût dominé par le calcul. Ce n'est pas une contradiction
+avec le coût quadratique : à ces longueurs (32 à 512 jetons, une seule
+tête, un seul témoignage à la fois), le calcul réel (quelques centaines de
+milliers de multiplications) est si petit qu'il est **dominé par le coût
+fixe de chaque appel** (allocation de tenseurs, lancement des noyaux
+PyTorch) — ce coût fixe ne change pas avec L, donc doubler L ne double
+presque rien tant que le calcul lui-même reste minuscule devant ce plancher
+incompressible.
+
+**À quelle longueur la machine devient-elle inutilisable, d'après mes
+chiffres et pas mon intuition : dans la plage testée (jusqu'à 512
+jetons), jamais** — le passage le plus long mesuré prend 0,78 ms, et le
+plus long témoignage réel de toute la transmission fait 69 jetons (7,4×
+moins que 512). Mes mesures ne montrent aucun signe de rupture dans cette
+plage ; dire à quel L précis le coût en L² finirait par dominer et
+devenir gênant serait extrapoler au-delà de ce que j'ai mesuré, donc de
+l'intuition, pas un chiffre. Ce que je peux dire à partir des chiffres :
+c'est la **mémoire**, pas le temps, qui cédera la première si on pousse
+très loin — la matrice de poids à elle seule occupe déjà 262 144 cases à
+L=512 ; à L=100 000 (un texte long), elle en occuperait 10 milliards, soit
+plusieurs dizaines de gigaoctets pour une seule tête d'un seul relevé.
+Pour la tâche du Bureau (témoignages de quelques dizaines de mots), le
+mécanisme n'est en pratique jamais le goulot d'étranglement.
