@@ -781,3 +781,44 @@ L=512 ; à L=100 000 (un texte long), elle en occuperait 10 milliards, soit
 plusieurs dizaines de gigaoctets pour une seule tête d'un seul relevé.
 Pour la tâche du Bureau (témoignages de quelques dizaines de mots), le
 mécanisme n'est en pratique jamais le goulot d'étranglement.
+
+### Phase 13 — deux regards sur le même relevé
+
+Deux `UneTete` indépendantes (`src/phase13_deux_tetes.py`, `DeuxTetes`),
+chacune avec ses propres `Wq`/`Wk`/`Wv`, recollées par une couche
+linéaire. Même relevé qu'aux phases 10-12 (« Object silently traveled…
+It was V shaped… »).
+
+**Mesure de désaccord :** distance en variation totale moyenne entre les
+lignes des deux matrices de poids (chaque ligne est une distribution de
+probabilité qui somme à 1 ; la TV distance — la moitié de la distance L1 —
+est la mesure standard entre deux distributions, bornée entre 0 identiques
+et 1 disjointes ; justifie le choix en une ligne comme demandé).
+
+- **Têtes A et B (initialisées indépendamment) : désaccord = 0,1661.**
+- **Cas de contrôle, deux têtes parties avec les mêmes poids (`tete_b`
+  copiée sur `tete_a`) : désaccord = 0,00e+00**, indiscernable du bruit
+  flottant.
+
+Sans ce point de contrôle, 0,166 ne veut rien dire en soi — trop haut ?
+trop bas ? Comparé au contrôle (qui doit être et qui est bien nul), 0,166
+est un vrai désaccord, pas un artefact numérique : les deux têtes
+regardent, en partie, des choses différentes du même relevé.
+
+Matrices côte à côte : [figures/phase13_tete_a.png](figures/phase13_tete_a.png) ·
+[figures/phase13_tete_b.png](figures/phase13_tete_b.png)
+
+**Limite honnête.** Aucune des deux têtes n'est entraînée : leur désaccord
+vient uniquement de leur initialisation aléatoire différente, pas d'une
+spécialisation apprise sur une vraie relation grammaticale (qui gouverne
+quoi, quelle couleur va avec quel objet). Une fois entraînées sur la tâche
+de l'acte 2, on pourrait en dire davantage : par exemple si le désaccord se
+*concentre* sur des paires de mots grammaticalement liées (un pronom et
+son antécédent, un adjectif et le nom qu'il qualifie) plutôt que d'être
+diffus sur toute la phrase — ce qui indiquerait une vraie répartition du
+travail entre les têtes, et pas seulement un vecteur aléatoire différent au
+départ.
+
+## Acte 4 : emprunter un cerveau terrien
+
+*(à venir)*
