@@ -941,3 +941,50 @@ automatique, pas un jugement humain de correction sémantique — un
 conseiller humain reste la référence finale pour juger si une réponse
 « yes » ou « no » sourcée est *effectivement* la bonne réponse à la
 question posée, ce que ce proxy ne peut pas vérifier.
+
+### Phase 16 — faire entrer le tout dans le vaisseau
+
+**Marge annoncée avant toute optimisation** (figée dans
+`src/phase16_vaisseau.py`, avant la première mesure, datée par le commit
+qui l'introduit) : **accepter de perdre au maximum 0,02 d'accuracy**
+(2 points) par rapport au régime LoRA de la phase 14 (0,3178). Plancher :
+0,2978.
+
+**Ce qui est livré aujourd'hui, tel quel :** le classifieur DistilBERT +
+LoRA (rang 8, phase 14), poids LoRA **fusionnés** dans les couches
+`q_lin`/`v_lin` d'origine (`W' = W + scale·A·B`) — un DistilBERT standard,
+sans bagage d'entraînement à traîner, prêt pour l'inférence seule.
+
+| | Avant (float32) | Après (quantification dynamique int8) | Facteur |
+|---|---|---|---|
+| Accuracy (test entier) | 0,3178 | 0,3076 | chute 0,0102 — **sous le plancher 0,2978, marge respectée** |
+| Poids sur disque | 253,3 Mo | **131,7 Mo** | **1,92×** plus léger |
+| Latence d'une réponse unique | 42,9 ms | 41,8 ms | 1,03× — quasiment inchangée |
+| Débit (relevés/seconde, lot de 32) | 69,9 /s | **96,2 /s** | **1,38×** |
+
+**La leçon que le Conseil voulait entendre.** Latence et débit *ne varient
+pas ensemble* — mesuré, pas supposé. La quantification dynamique remplace
+les multiplications flottantes des couches linéaires par des
+multiplications entières 8 bits, ce qui réduit le travail par lot
+(meilleur débit) sans réduire le nombre d'appels ni le travail
+incompressible (chargement, tokenisation, un seul passage) d'une requête
+isolée — d'où une latence individuelle presque inchangée alors que le
+débit progresse nettement. Un système qui ne répond qu'à une question à la
+fois ne verrait presque aucun gain ; un système qui traite un flux de
+relevés en gagne un net.
+
+**Direction explorée, retenue :** la quantification post-entraînement
+(représenter les poids plus grossièrement, sans réentraîner) — c'est ce
+qui est mesuré ci-dessus. **Direction non retenue, pour être honnête sur
+où je me suis arrêté :** exporter vers un format qui s'exécute seul
+(ONNX/TorchScript) aurait pu réduire encore la latence individuelle
+(élimination du surcoût Python de l'appel `forward`), mais je n'ai pas eu
+le temps de le mesurer proprement dans cette session — je l'aurais tenté
+ensuite. La distillation vers un modèle beaucoup plus petit (troisième
+piste suggérée) n'a pas été tentée non plus : elle suppose un budget de
+calcul (un entraînement complet d'un second modèle) que je n'avais plus à
+ce stade de la journée.
+
+### Phase 17 — le faux témoignage
+
+*(voir sortie de `src/phase17_faux_temoignage.py` ci-dessous, en cours)*
