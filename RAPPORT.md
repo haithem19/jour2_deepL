@@ -530,3 +530,69 @@ relevé, sans dimension position), `BatchNorm` y deviendrait bien la
 panne classique et bloquante à lot=1. La correction retenue élimine les
 deux risques par construction, même si le second ne s'est pas encore
 matérialisé dans cette architecture précise.
+
+### Phase 8 — le Conseil a lu trois relevés
+
+**Liste des mots interdits** (`src/forbidden_words.py`) : **77 termes** —
+les 25 classes retenues, plus `round` et `changed` (fusionnés en phase 3,
+mêmes mots que `circle`/`changing`), plus pluriels, adjectifs
+(`triangular`, `spherical`, `cylindrical`…) et graphies à trait d'union
+(`cigar-shaped`, `egg-shaped`…). Masquage par expression régulière, sur
+mots entiers, insensible à la casse, appliqué au texte brut **avant**
+tokenisation — donc à l'apprentissage comme à l'évaluation.
+
+**Preuve d'effectivité, calculée par le code :** relevés contenant encore
+un mot interdit après masquage, sur les trois parties (train+val+test)
+réunies — **0**. Vérifié par `count_forbidden()`, qui ré-applique le même
+masquage puis recherche à nouveau les 77 termes.
+
+**Réentraînement à l'identique** (même architecture que la phase 7 —
+profond, résidus, LayerNorm — mêmes hyperparamètres, seule la colonne
+`comments` change) :
+
+| | accuracy | macro-F1 |
+|---|---|---|
+| Avant (vocabulaire des formes autorisé) | 0,5585 | 0,3764 |
+| Après (vocabulaire des formes interdit) | 0,3591 | 0,1114 |
+| **Chute** | **0,1994 (−35,7 %)** | **0,2650 (−70,4 %)** |
+
+**Le macro-F1 chute presque deux fois plus, en relatif, que l'accuracy —
+et ce n'est pas un hasard.** Le détail par classe (tri par chute
+décroissante) : [figures/phase8_f1_par_classe.png](figures/phase8_f1_par_classe.png),
+score global : [figures/phase8_deux_resumes.png](figures/phase8_deux_resumes.png)
+
+| Classe | n (test) | F1 avant | F1 après | Chute |
+|---|---|---|---|---|
+| rectangle | 143 | 0,587 | 0,000 | 0,587 |
+| diamond | 132 | 0,584 | 0,000 | 0,584 |
+| egg | 85 | 0,509 | 0,000 | 0,509 |
+| cylinder | 139 | 0,533 | 0,028 | 0,505 |
+| teardrop | 83 | 0,446 | 0,000 | 0,446 |
+| cigar | 225 | 0,564 | 0,125 | 0,440 |
+| … | | | | |
+| triangle | 850 | 0,699 | 0,429 | 0,270 |
+| circle | 846 | 0,394 | 0,133 | 0,261 |
+| disk | 601 | 0,515 | 0,368 | 0,146 |
+| **light** | **1787** | **0,609** | **0,521** | **0,088** |
+
+**Pourquoi les deux résumés racontent deux histoires différentes.**
+`rectangle`, `diamond`, `egg`, `teardrop`, `cone`, `cross` s'effondrent
+purement et simplement à **F1 = 0** dès que le mot est retiré : le modèle
+n'a jamais appris d'autre indice pour ces formes, il recopiait le mot.
+`light`, la classe la plus grosse (1 787 relevés de test, 24 % du jeu), ne
+perd que 0,088 de F1 — parce que « light » est un mot tellement fréquent
+dans l'anglais courant (« bright light », « strange light », « moving
+light ») qu'une bonne partie du signal utile passait déjà par le
+*contexte* autour du mot, pas seulement par le mot interdit lui-même,
+contexte qui reste disponible après masquage. **L'accuracy est pondérée
+par la taille des classes : elle est donc amortie par la résistance de
+`light` (24 % du test) et des autres grosses classes** (`triangle`,
+`circle`, `sphere`, `fireball`, `disk` — à elles cinq plus de la moitié du
+test). **Le macro-F1 compte chaque classe une fois, petites et grosses
+pareil : il expose sans filtre que la majorité des classes, prises
+individuellement, ne savaient rien faire d'autre que recopier le mot de la
+forme.** Le score global (accuracy) racontait donc une histoire
+optimiste — « le modèle comprend des descriptions » — que le score par
+classe dément : sur 19 des 25 classes, le modèle perd plus de la moitié de
+son F1, et 6 s'effondrent à zéro. C'est très exactement ce que le Conseil
+soupçonnait à la séance publique.
