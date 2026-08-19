@@ -463,3 +463,70 @@ l'information — traverser directement la couche en plus de passer par la
 convolution. Avec résidus, le champ de vision élargi ne coûte plus rien et
 **gagne** même 0,15 point par rapport à la phase 3. Courbes :
 [figures/phase6_profond_residus.png](figures/phase6_profond_residus.png)
+
+### Phase 7 — quatre relevés à la fois
+
+Montage de la phase 6 (profond + résidus) relancé avec `batch_size=4`, sans
+rien changer d'autre. Attendu : `BatchNorm` calcule ses statistiques sur le
+lot courant, donc un lot de 4 devrait les rendre très bruitées.
+
+**Ce qui se passe réellement — et ce n'est pas ce que j'attendais.**
+
+| Montage | Test accuracy |
+|---|---|
+| Phase 6 (BatchNorm, lot=512) | 0,5546 |
+| BatchNorm, **lot=4** | 0,5186 |
+| LayerNorm, **lot=4** | 0,5151 |
+| LayerNorm, lot=512 | **0,5585** |
+
+Le lot de 4 coûte bien ~3,6 points — mais **BatchNorm et LayerNorm perdent
+quasiment la même chose** (0,5186 contre 0,5151). Si le problème était
+purement « les statistiques de BatchNorm deviennent mauvaises avec 4
+exemples », LayerNorm (qui ne regarde jamais les autres exemples du lot)
+aurait dû rester bien au-dessus. Ce n'est pas le cas : l'essentiel de la
+perte à lot=4 est un effet générique de tout petit lot (gradient bruité,
+moins de régularisation implicite par le bruit du lot), pas une pathologie
+propre à `BatchNorm`.
+
+**Pourquoi BatchNorm résiste mieux qu'attendu ici.** `BatchNorm1d` sur un
+tenseur `(lot, canaux, positions)` calcule ses statistiques sur *lot ×
+positions* pour chaque canal, pas sur le lot seul. Avec un lot de 4 et
+32 positions, chaque canal voit encore 128 valeurs pour estimer sa moyenne
+et sa variance — pas 4. C'est ce qui sauve la mise ici, alors que le même
+`BatchNorm` appliqué *après* un pooling global (sur un tenseur `(lot,
+canaux)`, sans dimension position) serait beaucoup plus fragile à petit
+lot : il ne resterait alors plus que le lot pour faire la moyenne.
+
+**Ce qui, dans l'ancien montage, dépendait des autres relevés du lot et
+n'aurait jamais dû en dépendre.** Même avec cet effet cushion, le principe
+reste vrai : la sortie de `BatchNorm` pour *un* relevé dépend, ne serait-ce
+qu'un peu, de quels *autres* relevés partagent son lot — deux passages du
+même relevé dans deux lots différents ne donnent pas exactement la même
+normalisation en mode entraînement. `LayerNorm` n'a structurellement pas ce
+défaut : sa sortie pour un relevé ne dépend que de ce relevé.
+
+**Le montage corrigé (LayerNorm), relancé à la taille de lot de la phase
+6** (`batch_size=512`, jusqu'à convergence) : **0,5585**, légèrement
+*mieux* que la référence BatchNorm de la phase 6 (0,5546). La correction ne
+coûte donc rien quand la machine va bien — elle n'est pas un compromis,
+juste un choix plus robuste.
+
+Courbes avant/après à lot=4 : [figures/phase7_avant_apres.png](figures/phase7_avant_apres.png)
+
+**Et sur un seul relevé (lot=1) ?** Testé directement : l'ancien montage
+(BatchNorm) **tourne sans erreur** même à `batch_size=1`, en entraînement
+— contrairement à l'intuition classique (« BatchNorm plante avec 1 exemple
+»). La raison est la même que ci-dessus : la dimension *positions* (32)
+fournit toujours assez de valeurs par canal pour calculer une variance,
+même avec un seul relevé dans le lot. En revanche, deux vraies fragilités
+subsistent avec l'ancien montage, et elles concernent la *prédiction* en
+production plutôt que l'entraînement : (1) si quelqu'un oublie
+`model.eval()` (panne 1, phase 4) au moment de prédire sur ce relevé
+unique, `BatchNorm` utilisera les statistiques de ce relevé seul au lieu
+des moyennes apprises — une source d'incohérence que `LayerNorm` ne peut
+pas produire, par construction ; (2) si un futur remaniement du modèle
+déplaçait la normalisation *après* le pooling global (sur un vecteur par
+relevé, sans dimension position), `BatchNorm` y deviendrait bien la
+panne classique et bloquante à lot=1. La correction retenue élimine les
+deux risques par construction, même si le second ne s'est pas encore
+matérialisé dans cette architecture précise.
