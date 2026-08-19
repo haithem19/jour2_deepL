@@ -227,3 +227,56 @@ cible mal alignée). Il ne prouve strictement rien sur la capacité du modèle
 à généraliser à un relevé jamais vu : avec 25 classes et seulement 8
 exemples, mémoriser 8 embeddings de mots isolés suffit largement. C'est un
 test de plomberie, pas un test de compétence.
+
+### Phase 3 — battre le service statistique
+
+**Découpe et classes communes** (`shape_dataset.split_dataset`, stratifié,
+graine fixe) : 25 classes, 58 534 relevés en apprentissage, 7 308 en
+validation, 7 341 en test — identiques pour les trois systèmes.
+
+**Trois systèmes, un seul test :**
+
+| Système | Accuracy | Macro-F1 |
+|---|---|---|
+| Stagiaire (toujours la classe majoritaire, `light`) | 24,3 % | 0,016 |
+| Service statistique (comptages de mots + régression logistique, `sklearn`, convergée) | 53,6 % | 0,358 |
+| **Mon CNN (PyTorch)** | **55,3 %** | **0,378** |
+
+Le CNN bat le linéaire, sur l'accuracy comme sur le macro-F1 (qui compte
+chaque classe une fois, indépendamment de sa taille — la moins généreuse
+des deux mesures ici vu le déséquilibre 17 870 contre 1).
+
+**Ce qu'il a fallu pour y arriver** (deux tentatives, l'écart entre elles
+mérite d'être gardé) :
+- 1ère tentative : embedding 64, 3 couches, pooling par **moyenne** sur les
+  positions, 5 puis 10 époques → plafonne à 52–53 % de validation, *sous*
+  le linéaire. La moyenne dilue le signal : quand le mot qui compte est un
+  seul mot au milieu d'un témoignage de 20 tokens, le noyer dans une
+  moyenne l'affaiblit.
+- 2ème tentative : pooling par **maximum**, longueur maximale réduite à 32
+  jetons (couvre le 95ᵉ centile de la longueur réelle des témoignages),
+  `dropout=0.3`, arrêt anticipé sur la perte de validation (patience 3) →
+  meilleure époque 7/10, **55,3 %**. Le max-pooling laisse une seule
+  activation forte suffire à faire pencher la décision, ce qui colle mieux
+  à une tâche où un seul mot du témoignage (souvent le nom de la forme
+  elle-même, cf. phase 8) porte l'essentiel du signal.
+
+**À chaque essai, ses deux courbes :** [figures/phase3_cnn_courbes.png](figures/phase3_cnn_courbes.png)
+(perte apprentissage vs validation, CNN retenu). Le linéaire n'a pas de
+courbe par époque (`lbfgs`, pas de descente de gradient itérée à observer)
+mais ses deux pertes finales sont dans le tableau ci-dessous pour rester
+honnête sur le même format apprentissage/validation :
+
+| | perte apprentissage | perte validation |
+|---|---|---|
+| Linéaire | 1,057 | 1,674 |
+| CNN (meilleure époque) | 1,450 | 1,567 |
+
+**Ce qui se passe entre le texte brut et le premier nombre :** le
+témoignage passe par `tokenize()` (minuscules, entités HTML décodées,
+mots/ponctuation séparés), chaque jeton devient un entier via le
+vocabulaire appris sur l'apprentissage seul (`Vocab`, fréquence ≥ 2,
+8000 mots max, `<unk>` sinon), la séquence est complétée à 32 positions
+avec un jeton `<pad>` = 0. Le premier nombre qui entre réellement dans le
+réseau est donc une liste de 32 entiers, avant même la couche
+d'embedding.
