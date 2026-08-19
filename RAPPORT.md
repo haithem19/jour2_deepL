@@ -347,3 +347,47 @@ disjoints. Sans ce carnet, la tentation est de tout réessayer au hasard
 (changer le taux d'apprentissage, ajouter des données) sur un bug qui n'a
 rien à voir avec ces réglages — la fiche 2 en particulier resterait
 invisible tant qu'on ne regarde que la courbe de perte, qui est parfaite.
+
+### Phase 5 — le budget de calcul
+
+Cible : ré-atteindre le score de la phase 3 (val_acc ≥ 0,5465), même
+découpe, mêmes classes, en moins de temps machine. Quatre réglages testés
+**un par un**, à partir de la config de la phase 3, sur la même machine
+(`src/phase5_budget.py`) :
+
+| Réglage (isolé) | Gain mesuré | Coût mesuré |
+|---|---|---|
+| `batch_size` 512 → 1024 | aucun — même temps par époque, moins de mises à jour | val_acc plafonne à 0,538 en 6 époques, cible jamais atteinte dans le budget testé |
+| `max_len` 32 → 20 jetons | epochs 1,8× plus rapides (64,8 s vs 117,4 s pour 6 époques) | val_acc plafonne à 0,533, cible jamais atteinte |
+| `channels`/`emb` 100 → 48 | epochs 3,3× plus rapides (35,8 s vs 117,4 s) | val_acc plafonne à 0,532, cible jamais atteinte |
+| `lr` 2e-3 → 4e-3 (seul changement) | cible atteinte dès l'époque 5 (90–101 s) au lieu de l'époque 7 (142,5 s) | **aucun** — score final identique ou meilleur (0,548 vs 0,547) |
+
+**Le piège que j'ai délibérément posé et dans lequel je suis tombé.**
+Empiler les trois premiers réglages (batch 1024 + max_len 20 + canaux 48)
+donne des époques 26× plus rapides (4,7 s vs 117,4 s) — et un modèle qui ne
+dépasse jamais 0,525 même après 6 époques. Rapide à chaque pas, mais il ne
+mène jamais à destination : c'est exactement la démonstration demandée par
+le Conseil, « pourquoi aller trop vite finit par coûter plus cher que
+d'aller lentement ». Réduire la capacité et le contexte en même temps que
+la taille de lot cumule leurs coûts (moins de mises à jour, moins
+d'information par exemple, moins de paramètres) sans qu'aucun de ces
+réglages n'ait individuellement gagné de temps réel jusqu'à la cible.
+
+**Montage retenu : un seul changement, `lr=4e-3`.** Poussé jusqu'à
+convergence (10 époques) pour une comparaison loyale :
+
+- Ancien montage (phase 3, `lr=2e-3`) : cible atteinte à l'**époque 7,
+  142,5 s**.
+- Nouveau montage (`lr=4e-3`, rien d'autre) : cible atteinte à l'**époque
+  5, 101,5 s**.
+- **Facteur d'accélération : 1,40×**, sans perte de score (0,5484 obtenu
+  contre 0,5465 visé — légèrement mieux, pas moins bien).
+
+Courbe temps écoulé → score, ancien et nouveau montage superposés :
+[figures/phase5_temps_vs_score.png](figures/phase5_temps_vs_score.png)
+
+Le gain est modeste comparé aux réglages qui semblaient plus spectaculaires
+(3,3× par époque pour le modèle étroit) — et c'est justement le point : les
+réglages spectaculaires n'atteignaient jamais la cible, seul celui qui
+change une seule chose et qui a été mesuré isolément a livré un vrai gain
+*net*, vérifié au chronomètre, sans compromis sur le score.
