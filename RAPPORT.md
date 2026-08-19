@@ -821,4 +821,58 @@ départ.
 
 ## Acte 4 : emprunter un cerveau terrien
 
-*(à venir)*
+### Phase 14 — le cerveau emprunté, et sa facture
+
+**Modèle choisi :** `distilbert-base-uncased` (Hugging Face, libre,
+66,4M paramètres, 6 couches) — le plus « petit » modèle de langue terrien
+d'usage courant qui tourne sans encombre sur cette machine sans carte
+graphique.
+
+**Point de départ commun :** mêmes 25 classes, même découpe, même
+interdiction du vocabulaire des formes que la phase 8. Ligne de
+référence : **0,3591** (accuracy, notre CNN maison, phase 8).
+Contrainte assumée et documentée : le fine-tuning tourne sur un
+**sous-échantillon de 4 000 relevés d'apprentissage** (sur 58 534
+disponibles) — DistilBERT sur CPU coûte environ 50 à 100 fois plus cher par
+exemple que notre CNN maison, et le budget de cette machine ne permet pas
+de fine-tuner sur l'intégralité en un temps raisonnable. **Le test, lui,
+reste entier** (7 341 relevés) pour que le score reste comparable à celui
+de la phase 8.
+
+**Trois régimes, mesurés sur la même machine :**
+
+| Régime | Params entraînés | % du total | Test accuracy | Temps entraînement | ms/pas | Δ mémoire RSS | Poids à sauvegarder |
+|---|---|---|---|---|---|---|---|
+| Gelé (sonde linéaire) | 19 225 | 0,03 % | 0,2855 | 270,7 s | 312,7 ms | −253 Mo | **0,08 Mo** |
+| Partiel (2 dernières couches dégelées) | 14 194 969 | 21,4 % | 0,3145 | 277,1 s | 508,3 ms | +335 Mo | 54,16 Mo |
+| LoRA (rang 8 sur q/v, les 6 couches) | 166 681 | 0,25 % | **0,3178** | 460,0 s | 566,4 ms | +142 Mo | **0,64 Mo** |
+| *Référence (phase 8, CNN maison)* | *— (entraîné sur 58 534 relevés)* | *—* | *0,3591* | *— (~180 s)* | *—* | *—* | *~1,6 Mo* |
+
+*(Δ mémoire négatif pour le régime gelé : mesure bruitée par le ramasse-miettes Python entre le chargement du modèle précédent et celui-ci — indicatif, pas un vrai gain.)*
+
+**Ce que ça donne.** Aucun des trois régimes ne bat notre CNN maison sur
+cette tâche, dans ces conditions. Ce n'est pas la conclusion « les gros
+modèles gagnent toujours » qu'on attend d'un cerveau emprunté — et c'est
+justement l'information utile : avec seulement 4 000 exemples
+d'entraînement, un modèle pré-entraîné sur de l'anglais générique n'a pas
+eu assez de données *spécifiques à la tâche* pour rattraper un CNN plus
+petit mais entraîné sur 14× plus d'exemples et directement optimisé pour
+cette classification. **Réglage crédité malgré tout :** parmi les trois,
+LoRA gagne — meilleur score (0,3178), et surtout un poids à sauvegarder
+quasi identique au régime gelé (0,64 Mo contre 54,16 Mo pour le partiel)
+pour un score proche du partiel. Sur 6 couches touchées au lieu de 2, il
+récupère plus de capacité utile que le partiel pour une fraction de son
+coût de stockage.
+
+**Ce que le Bureau peut se payer, et pourquoi.** Si le Bureau doit
+utiliser un cerveau emprunté avec ce budget de données et de calcul :
+**LoRA** — meilleur compromis score/coût de stockage des trois régimes.
+Mais la vraie recommandation, honnête, est différente : sur cette tâche
+précise (témoignages courts, vocabulaire technique restreint, ~60k
+exemples disponibles), **le CNN maison de la phase 8 reste le meilleur
+choix dans l'absolu** — moins cher à entraîner, plus rapide, et meilleur
+score. Le cerveau emprunté ne vaut le coût que sur des tâches où les
+données d'apprentissage disponibles sont rares — ce qui n'est pas le cas
+ici. Avec plus de données de fine-tuning ou plus d'époques (Colab, GPU),
+l'écart se réduirait probablement ; ce n'est pas ce qui a été mesuré ici,
+donc ce n'est pas ce que j'affirme.
