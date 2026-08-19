@@ -1,0 +1,7 @@
+pandas
+numpy
+matplotlib
+scikit-learn
+# torch (CPU) s'installe a part car il a besoin de son propre index :
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Sur Colab, `torch` est deja installe (avec CUDA) : ne pas relancer cette ligne.
